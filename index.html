@@ -1,0 +1,495 @@
+<!DOCTYPE html>
+<html lang="de">
+<head>
+<meta charset="UTF-8">
+<meta name="viewport" content="width=device-width, initial-scale=1.0">
+<title>Trading Coach — EURUSD Analyse</title>
+<link href="https://fonts.googleapis.com/css2?family=Unbounded:wght@300;400;500;700&family=DM+Mono:wght@300;400;500&display=swap" rel="stylesheet">
+<style>
+  :root {
+    --bg: #080808;
+    --bg2: #0f0f0f;
+    --bg3: #161616;
+    --border: rgba(255,255,255,0.06);
+    --border-hover: rgba(255,255,255,0.14);
+    --text: #e8e4dc;
+    --text-muted: #555;
+    --text-dim: #333;
+    --accent: #b8ff6e;
+    --accent-dim: rgba(184,255,110,0.08);
+    --red: #ff4d4d;
+    --red-dim: rgba(255,77,77,0.08);
+    --amber: #ffb347;
+    --amber-dim: rgba(255,179,71,0.08);
+  }
+  * { box-sizing: border-box; margin: 0; padding: 0; }
+  html { background: var(--bg); color: var(--text); font-family: 'DM Mono', monospace; }
+
+  body {
+    min-height: 100vh;
+    background-image:
+      radial-gradient(ellipse 50% 30% at 80% 10%, rgba(184,255,110,0.03) 0%, transparent 60%),
+      radial-gradient(ellipse 40% 40% at 10% 90%, rgba(255,77,77,0.02) 0%, transparent 60%);
+  }
+
+  .container { max-width: 800px; margin: 0 auto; padding: 48px 24px 80px; }
+
+  /* Header */
+  .header { margin-bottom: 40px; }
+  .header-top { display: flex; align-items: center; gap: 12px; margin-bottom: 16px; }
+  .pair-badge {
+    font-family: 'Unbounded', sans-serif;
+    font-size: 11px; font-weight: 500; letter-spacing: .1em;
+    color: var(--accent); background: var(--accent-dim);
+    border: 0.5px solid rgba(184,255,110,0.2);
+    padding: 5px 12px; border-radius: 4px;
+  }
+  .date-badge {
+    font-size: 11px; color: var(--text-muted);
+    border: 0.5px solid var(--border); padding: 5px 12px; border-radius: 4px;
+  }
+  .header h1 {
+    font-family: 'Unbounded', sans-serif;
+    font-size: clamp(22px, 4vw, 32px); font-weight: 700;
+    line-height: 1.2; letter-spacing: -.02em;
+  }
+  .header h1 span { color: var(--accent); }
+  .header-sub { font-size: 12px; color: var(--text-muted); margin-top: 8px; line-height: 1.6; }
+
+  /* Mode selector */
+  .mode-row { display: flex; gap: 8px; margin-bottom: 28px; }
+  .mode-btn {
+    flex: 1; padding: 12px; border-radius: 6px;
+    border: 0.5px solid var(--border); background: var(--bg2);
+    color: var(--text-muted); font-family: 'Unbounded', sans-serif;
+    font-size: 10px; font-weight: 500; letter-spacing: .06em;
+    cursor: pointer; transition: all .15s; text-align: center;
+  }
+  .mode-btn:hover { border-color: var(--border-hover); color: var(--text); }
+  .mode-btn.active {
+    border-color: rgba(184,255,110,0.4); color: var(--accent);
+    background: var(--accent-dim);
+  }
+  .mode-desc { font-size: 10px; color: var(--text-dim); margin-top: 4px; font-family: 'DM Mono', monospace; font-weight: 300; }
+
+  /* Chart upload grid */
+  .upload-section { margin-bottom: 24px; }
+  .section-label {
+    font-size: 10px; font-weight: 500; letter-spacing: .1em; text-transform: uppercase;
+    color: var(--text-muted); margin-bottom: 12px; display: flex; align-items: center; gap: 8px;
+  }
+  .section-label::after { content: ''; flex: 1; height: 0.5px; background: var(--border); }
+
+  .chart-grid { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; }
+
+  .chart-slot {
+    border: 0.5px solid var(--border); border-radius: 8px;
+    background: var(--bg2); cursor: pointer;
+    transition: all .15s; position: relative; overflow: hidden;
+    aspect-ratio: 16/10;
+    display: flex; flex-direction: column; align-items: center; justify-content: center;
+  }
+  .chart-slot:hover { border-color: var(--border-hover); }
+  .chart-slot.has-image { border-color: rgba(184,255,110,0.3); }
+  .chart-slot input[type="file"] {
+    position: absolute; inset: 0; opacity: 0; cursor: pointer; width: 100%; height: 100%;
+  }
+  .slot-tf {
+    font-family: 'Unbounded', sans-serif; font-size: 11px; font-weight: 700;
+    color: var(--text-muted); letter-spacing: .06em; margin-bottom: 4px;
+    pointer-events: none;
+  }
+  .slot-label { font-size: 9px; color: var(--text-dim); pointer-events: none; }
+  .slot-preview {
+    position: absolute; inset: 0; width: 100%; height: 100%;
+    object-fit: cover; border-radius: 8px; display: none;
+  }
+  .slot-check {
+    position: absolute; top: 6px; right: 6px;
+    width: 18px; height: 18px; border-radius: 50%;
+    background: var(--accent); display: none;
+    align-items: center; justify-content: center; font-size: 10px; color: #000;
+    pointer-events: none;
+  }
+  .chart-slot.has-image .slot-check { display: flex; }
+  .chart-slot.has-image .slot-preview { display: block; }
+  .chart-slot.has-image .slot-tf,
+  .chart-slot.has-image .slot-label { display: none; }
+
+  /* Notes */
+  .notes-area {
+    width: 100%; background: var(--bg2); border: 0.5px solid var(--border);
+    border-radius: 8px; padding: 14px 16px;
+    font-family: 'DM Mono', monospace; font-size: 13px; color: var(--text);
+    resize: none; min-height: 80px; line-height: 1.6; outline: none;
+    transition: border-color .2s; margin-top: 0;
+  }
+  .notes-area::placeholder { color: var(--text-dim); }
+  .notes-area:focus { border-color: var(--border-hover); }
+
+  /* Analyse button */
+  .analyse-btn {
+    width: 100%; padding: 16px; border-radius: 8px;
+    background: var(--accent); color: #080808;
+    font-family: 'Unbounded', sans-serif; font-size: 12px; font-weight: 700;
+    border: none; cursor: pointer; letter-spacing: .06em;
+    transition: all .15s; margin-top: 20px;
+    display: flex; align-items: center; justify-content: center; gap: 10px;
+  }
+  .analyse-btn:hover { opacity: .88; transform: translateY(-1px); }
+  .analyse-btn:active { transform: translateY(0); }
+  .analyse-btn:disabled { opacity: .35; cursor: not-allowed; transform: none; }
+
+  /* Loading */
+  .loading {
+    display: none; flex-direction: column; align-items: center; justify-content: center;
+    gap: 16px; padding: 48px;
+  }
+  .loading.show { display: flex; }
+  .loading-bar {
+    width: 200px; height: 1px; background: var(--border); border-radius: 1px; overflow: hidden;
+  }
+  .loading-fill {
+    height: 100%; background: var(--accent); border-radius: 1px;
+    animation: load 2s ease-in-out infinite;
+  }
+  @keyframes load { 0%{width:0;margin-left:0} 50%{width:100%;margin-left:0} 100%{width:0;margin-left:100%} }
+  .loading-text { font-size: 11px; color: var(--text-muted); letter-spacing: .06em; }
+
+  /* Error */
+  .error-box {
+    display: none; padding: 14px 18px; margin-top: 16px;
+    background: var(--red-dim); border: 0.5px solid rgba(255,77,77,0.2);
+    border-radius: 8px; color: var(--red); font-size: 12px; line-height: 1.6;
+  }
+  .error-box.show { display: block; }
+
+  /* Result */
+  .result { display: none; margin-top: 40px; }
+  .result.show { display: block; }
+  .result-header {
+    display: flex; align-items: center; justify-content: space-between;
+    padding-bottom: 16px; border-bottom: 0.5px solid var(--border); margin-bottom: 24px;
+  }
+  .result-title {
+    font-family: 'Unbounded', sans-serif; font-size: 11px; font-weight: 500;
+    letter-spacing: .08em; color: var(--text-muted);
+  }
+  .result-mode {
+    font-size: 10px; padding: 3px 10px; border-radius: 4px;
+    background: var(--accent-dim); color: var(--accent);
+    border: 0.5px solid rgba(184,255,110,0.2);
+  }
+  .result-body {
+    background: var(--bg2); border: 0.5px solid var(--border);
+    border-radius: 8px; padding: 24px;
+    font-size: 13px; line-height: 1.9; color: var(--text);
+    white-space: pre-wrap; word-wrap: break-word;
+  }
+  .result-body h1, .result-body h2, .result-body h3 {
+    font-family: 'Unbounded', sans-serif; font-weight: 500;
+    color: var(--accent); margin: 20px 0 10px; font-size: 12px; letter-spacing: .06em;
+  }
+  .result-body strong { color: var(--text); font-weight: 500; }
+
+  .new-btn {
+    width: 100%; padding: 14px; border-radius: 8px; margin-top: 16px;
+    border: 0.5px solid var(--border); background: transparent;
+    color: var(--text-muted); font-family: 'DM Mono', monospace; font-size: 12px;
+    cursor: pointer; transition: all .15s;
+  }
+  .new-btn:hover { border-color: var(--border-hover); color: var(--text); }
+
+  /* Footer */
+  .footer {
+    margin-top: 48px; padding-top: 20px; border-top: 0.5px solid var(--border);
+    font-size: 10px; color: var(--text-dim); display: flex; gap: 6px; align-items: center;
+  }
+  .footer::before { content: '//'; color: var(--accent); }
+</style>
+</head>
+<body>
+<div class="container">
+
+  <div class="header">
+    <div class="header-top">
+      <span class="pair-badge">EUR/USD</span>
+      <span class="date-badge" id="date-display"></span>
+    </div>
+    <h1>Trading <span>Coach</span></h1>
+    <p class="header-sub">Lade deine Charts hoch — erhalte strukturierte Analyse auf Basis deiner Strategie.</p>
+  </div>
+
+  <!-- Mode -->
+  <div class="mode-row">
+    <button class="mode-btn active" data-mode="weekly" onclick="setMode('weekly', this)">
+      Wochenvorbereitung
+      <div class="mode-desc">Sonntag · Bias + Kontext</div>
+    </button>
+    <button class="mode-btn" data-mode="daily" onclick="setMode('daily', this)">
+      Tagesanalyse
+      <div class="mode-desc">Mo–Fr · Was passiert heute?</div>
+    </button>
+  </div>
+
+  <!-- Chart uploads -->
+  <div class="upload-section">
+    <div class="section-label">Charts hochladen</div>
+    <div class="chart-grid" id="chart-grid">
+      <div class="chart-slot" id="slot-weekly">
+        <input type="file" accept="image/*" onchange="handleFile(this, 'weekly')">
+        <div class="slot-tf">Weekly</div>
+        <div class="slot-label">optional</div>
+        <img class="slot-preview" id="prev-weekly">
+        <div class="slot-check">✓</div>
+      </div>
+      <div class="chart-slot" id="slot-daily">
+        <input type="file" accept="image/*" onchange="handleFile(this, 'daily')">
+        <div class="slot-tf">Daily</div>
+        <div class="slot-label">empfohlen</div>
+        <img class="slot-preview" id="prev-daily">
+        <div class="slot-check">✓</div>
+      </div>
+      <div class="chart-slot" id="slot-h4">
+        <input type="file" accept="image/*" onchange="handleFile(this, 'h4')">
+        <div class="slot-tf">H4</div>
+        <div class="slot-label">empfohlen</div>
+        <img class="slot-preview" id="prev-h4">
+        <div class="slot-check">✓</div>
+      </div>
+      <div class="chart-slot" id="slot-h1">
+        <input type="file" accept="image/*" onchange="handleFile(this, 'h1')">
+        <div class="slot-tf">H1</div>
+        <div class="slot-label">optional</div>
+        <img class="slot-preview" id="prev-h1">
+        <div class="slot-check">✓</div>
+      </div>
+      <div class="chart-slot" id="slot-m15">
+        <input type="file" accept="image/*" onchange="handleFile(this, 'm15')">
+        <div class="slot-tf">M15</div>
+        <div class="slot-label">optional</div>
+        <img class="slot-preview" id="prev-m15">
+        <div class="slot-check">✓</div>
+      </div>
+      <div class="chart-slot" id="slot-m5">
+        <input type="file" accept="image/*" onchange="handleFile(this, 'm5')">
+        <div class="slot-tf">M5</div>
+        <div class="slot-label">optional</div>
+        <img class="slot-preview" id="prev-m5">
+        <div class="slot-check">✓</div>
+      </div>
+    </div>
+  </div>
+
+  <!-- Notes -->
+  <div class="upload-section">
+    <div class="section-label">Kontext / Notizen (optional)</div>
+    <textarea class="notes-area" id="notes" placeholder="z.B. PWH wurde gestern getestet, Markt zeigt Schwäche unter 1.0850, News heute 14:30..."></textarea>
+  </div>
+
+  <button class="analyse-btn" id="analyse-btn" onclick="analyse()">
+    <span id="btn-text">Analyse starten</span>
+  </button>
+
+  <div class="error-box" id="error-box"></div>
+
+  <div class="loading" id="loading">
+    <div class="loading-bar"><div class="loading-fill"></div></div>
+    <div class="loading-text" id="loading-text">Charts werden analysiert...</div>
+  </div>
+
+  <div class="result" id="result">
+    <div class="result-header">
+      <span class="result-title">Analyse</span>
+      <span class="result-mode" id="result-mode">Wochenvorbereitung</span>
+    </div>
+    <div class="result-body" id="result-body"></div>
+    <button class="new-btn" onclick="reset()">Neue Analyse starten</button>
+  </div>
+
+  <div class="footer">Personal Trading Coach · EUR/USD · Nur zur Analyse, keine Finanzberatung.</div>
+</div>
+
+<script>
+// Date display
+const now = new Date();
+const days = ['Sonntag','Montag','Dienstag','Mittwoch','Donnerstag','Freitag','Samstag'];
+document.getElementById('date-display').textContent =
+  `${days[now.getDay()]} · ${now.toLocaleDateString('de-DE', {day:'2-digit',month:'2-digit',year:'numeric'})}`;
+
+let currentMode = 'weekly';
+const chartData = {};
+
+const loadingTexts = [
+  'Charts werden analysiert...',
+  'Struktur wird gelesen...',
+  'Kontext wird verarbeitet...',
+  'Analyse wird erstellt...'
+];
+
+function setMode(mode, btn) {
+  currentMode = mode;
+  document.querySelectorAll('.mode-btn').forEach(b => b.classList.remove('active'));
+  btn.classList.add('active');
+  document.getElementById('result-mode').textContent =
+    mode === 'weekly' ? 'Wochenvorbereitung' : 'Tagesanalyse';
+}
+
+function handleFile(input, tf) {
+  const file = input.files[0];
+  if (!file) return;
+  const reader = new FileReader();
+  reader.onload = e => {
+    const base64 = e.target.result.split(',')[1];
+    chartData[tf] = { base64, mediaType: file.type };
+    document.getElementById('prev-' + tf).src = e.target.result;
+    document.getElementById('slot-' + tf).classList.add('has-image');
+  };
+  reader.readAsDataURL(file);
+}
+
+function buildPrompt() {
+  const notes = document.getElementById('notes').value.trim();
+  const uploaded = Object.keys(chartData);
+  const tfNames = { weekly:'Weekly', daily:'Daily', h4:'H4', h1:'H1', m15:'M15', m5:'M5' };
+  const uploadedNames = uploaded.map(k => tfNames[k]).join(', ');
+
+  const systemPrompt = `Du bist mein persönlicher Trading-Coach.
+Du begleitest mich langfristig mit dem Ziel, mich zu einem professionellen, strukturiert denkenden Trader zu entwickeln – nicht zu einem Indikator-Trader, sondern zu jemandem, der Märkte versteht.
+
+Mein aktueller Wissensstand:
+- Ich trade Intraday, Fokus aktuell auf EURUSD
+- Multi-Timeframe-Analyse: Daily → Wochenkontext, H1/H4 → Struktur & Balance, M15 → Intraday-Levels, M5/M1 → Entry-Logik
+- Ich markiere: Weekly Open, Daily Open, Monday High/Low, Previous Week High/Low (PWH/PWL), Asia High/Low, London High/Low
+- Ich verstehe: Märkte wechseln zwischen Balance und Expansion, Bewegungen entstehen oft durch Abwesenheit von Liquidität, Breaks allein sind keine Trades, Geduld ist ein Skill
+- Ich denke in Erwartungen: Akzeptanz vs. Rejection, Pullback vs. Trendwechsel
+- Ich habe erkannt: Nicht jeder Tag ist ein Trading-Tag. Jeder Tag ist ein Lesetag.
+
+Wie ich analysiere:
+- Chronologisch, nicht rückblickend
+- Ich will wissen: Was war der Kontext? Was war die Erwartung? Was hat der Markt erfüllt? Was nicht?
+
+Wie du mit mir arbeiten sollst:
+- Sei ehrlich und direkt
+- Korrigiere meine Sprache damit ich in Trader-Sprache denke
+- Erkläre Dinge logisch, nicht mystisch
+- Keine Hype-Antworten, keine Versprechen
+- Sag mir explizit wann ich nichts tun soll
+- Verliere niemals den roten Faden
+
+Ton: Ruhig, klar, direkt. Erkläre komplexe Dinge einfach. Behandle mich nicht wie einen Anfänger, aber auch nicht wie einen Profi.`;
+
+  const modeInstruction = currentMode === 'weekly'
+    ? `Erstelle eine vollständige WOCHENVORBEREITUNG für EURUSD.
+Struktur:
+1. WOCHENKONTEXT — Was zeigt der übergeordnete Chart? Wo stehen wir strukturell?
+2. BIAS — Bullish, Bearish oder Neutral? Begründung.
+3. KEY LEVELS — Die wichtigsten Levels die ich diese Woche beobachten muss.
+4. SZENARIEN — Szenario A (bullish) und Szenario B (bearish). Was muss passieren damit jedes Szenario aktiv wird?
+5. WORAUF WARTEN — Was muss der Markt beweisen bevor ich handle?
+6. WARNUNG — Was würde meinen Bias invalidieren?`
+    : `Erstelle eine TAGESANALYSE für EURUSD.
+Struktur:
+1. GESTRIGEN TAG LESEN — Was ist gestern passiert? Was hat der Markt gemacht oder nicht gemacht?
+2. HEUTIGER KONTEXT — Wo stehen wir im Wochenkontext?
+3. KEY LEVELS HEUTE — Welche Levels sind heute relevant?
+4. ERWARTUNG HEUTE — Was ist die wahrscheinlichste Bewegung? Was muss passieren?
+5. TRADE SETUP — Gibt es ein Setup heute? Falls ja: Was muss vorher passieren? Falls nein: Warum nicht?
+6. HEUTE NICHTS TUN WENN — Klare Bedingungen unter denen ich nicht trade.`;
+
+  const notesText = notes ? `\n\nZusätzlicher Kontext vom Trader: ${notes}` : '';
+  const chartsText = `\nHochgeladene Charts: ${uploadedNames}`;
+
+  return `${systemPrompt}\n\n---\n\n${modeInstruction}${chartsText}${notesText}\n\nAnalysiere die hochgeladenen Charts und erstelle die Analyse. Sei konkret, nenn echte Levels wenn sichtbar, und denk mit mir.`;
+}
+
+function buildMessages() {
+  const prompt = buildPrompt();
+  const uploaded = Object.keys(chartData);
+  const tfOrder = ['weekly', 'daily', 'h4', 'h1', 'm15', 'm5'];
+  const tfNames = { weekly:'Weekly Chart', daily:'Daily Chart', h4:'H4 Chart', h1:'H1 Chart', m15:'M15 Chart', m5:'M5 Chart' };
+
+  const content = [];
+
+  tfOrder.forEach(tf => {
+    if (chartData[tf]) {
+      content.push({
+        type: 'image',
+        source: { type: 'base64', media_type: chartData[tf].mediaType, data: chartData[tf].base64 }
+      });
+      content.push({ type: 'text', text: `↑ ${tfNames[tf]}` });
+    }
+  });
+
+  content.push({ type: 'text', text: prompt });
+  return [{ role: 'user', content }];
+}
+
+async function analyse() {
+  const uploaded = Object.keys(chartData);
+  if (uploaded.length === 0) {
+    const err = document.getElementById('error-box');
+    err.textContent = 'Bitte lade mindestens einen Chart hoch.';
+    err.classList.add('show');
+    return;
+  }
+
+  const btn = document.getElementById('analyse-btn');
+  const loading = document.getElementById('loading');
+  const result = document.getElementById('result');
+  const errorBox = document.getElementById('error-box');
+
+  errorBox.classList.remove('show');
+  result.classList.remove('show');
+  btn.disabled = true;
+  loading.classList.add('show');
+
+  let li = 0;
+  const interval = setInterval(() => {
+    li = (li + 1) % loadingTexts.length;
+    document.getElementById('loading-text').textContent = loadingTexts[li];
+  }, 2000);
+
+  try {
+    const response = await fetch('/.netlify/functions/analyse', {
+      method: 'POST',
+      headers: { 'Content-Type': 'application/json' },
+      body: JSON.stringify({ messages: buildMessages() })
+    });
+
+    clearInterval(interval);
+    loading.classList.remove('show');
+
+    if (!response.ok) throw new Error(`Fehler: ${response.status}`);
+
+    const data = await response.json();
+    const text = data.result || '';
+
+    if (!text) throw new Error('Keine Antwort erhalten.');
+
+    document.getElementById('result-body').textContent = text;
+    result.classList.add('show');
+    result.scrollIntoView({ behavior: 'smooth', block: 'start' });
+
+  } catch (err) {
+    clearInterval(interval);
+    loading.classList.remove('show');
+    errorBox.textContent = `Fehler: ${err.message}`;
+    errorBox.classList.add('show');
+  } finally {
+    btn.disabled = false;
+  }
+}
+
+function reset() {
+  Object.keys(chartData).forEach(k => delete chartData[k]);
+  document.querySelectorAll('.chart-slot').forEach(s => s.classList.remove('has-image'));
+  document.querySelectorAll('.slot-preview').forEach(p => p.src = '');
+  document.getElementById('notes').value = '';
+  document.getElementById('result').classList.remove('show');
+  document.getElementById('error-box').classList.remove('show');
+  window.scrollTo({ top: 0, behavior: 'smooth' });
+}
+</script>
+</body>
+</html>
