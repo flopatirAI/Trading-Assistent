@@ -45,11 +45,27 @@ export async function handler(event) {
       return {
         statusCode: 500,
         headers: { "Access-Control-Allow-Origin": "*" },
-        body: JSON.stringify({ error: "Ungültige Antwort vom Server: " + text.slice(0, 200) })
+        body: JSON.stringify({ error: "Parse Fehler: " + text.slice(0, 300) })
+      };
+    }
+
+    if (data.error) {
+      return {
+        statusCode: 500,
+        headers: { "Access-Control-Allow-Origin": "*" },
+        body: JSON.stringify({ error: `API Fehler: ${data.error.type} — ${data.error.message}` })
       };
     }
 
     const content = data.content?.[0]?.text || "";
+
+    if (!content) {
+      return {
+        statusCode: 500,
+        headers: { "Access-Control-Allow-Origin": "*" },
+        body: JSON.stringify({ error: `Leere Antwort. Stop reason: ${data.stop_reason || 'unbekannt'}. Debug: ${JSON.stringify(data).slice(0, 300)}` })
+      };
+    }
 
     return {
       statusCode: 200,
